@@ -1,0 +1,236 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FALLIN </title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07111f;color:#f4f7fb;font-family:Arial,sans-serif;padding:22px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+h1{color:#42e6a4;margin:0}
+small,.muted{color:#9aabc0}
+.panel{background:#101f32;padding:18px;border-radius:16px;margin:20px 0}
+input,select{width:100%;padding:13px;margin:7px 0;background:#07111f;color:white;border:1px solid #31435b;border-radius:9px}
+button{padding:12px 15px;border:0;border-radius:9px;background:#42e6a4;color:#07111f;font-weight:bold;cursor:pointer}
+.secondary{background:#263b54;color:white}
+.danger{background:#8b3342;color:white}
+.product{background:#14263b;border:1px solid #2a405a;padding:16px;border-radius:14px;margin:12px 0}
+  .product:hover{
+  transform:translateY(-3px);
+  border-color:#42e6a4;
+  box-shadow:0 8px 25px rgba(0,0,0,.3);
+  transition:all .2s ease;
+}
+
+.product img{
+  width:100%;
+  height:230px;
+  object-fit:contain;
+  background:white;
+  border-radius:13px;
+  padding:10px;
+}
+
+.product h3{
+  font-size:19px;
+  margin:12px 0;
+}
+
+.price{
+  font-size:28px;
+  color:#42e6a4;
+  font-weight:800;
+}
+.price{font-size:24px;font-weight:bold;margin:8px 0}
+.status{color:#42e6a4}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:500px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+ <div>
+  <h1>FALLIN ⚡</h1>
+  <small>Your personal price tracker</small>
+ </div>
+ <span id="count">0 Products</span>
+</header>
+
+<div class="panel">
+ <h2>Add a product</h2>
+ <input id="name" placeholder="Product name">
+ <select id="store">
+  <option value="Myntra">Myntra</option>
+  <option value="Nykaa">Nykaa</option>
+ </select>
+ <div class="grid">
+  <input id="price" type="number" placeholder="Current price">
+  <input id="target" type="number" placeholder="Target price">
+ </div>
+ <input id="link" type="url" placeholder="Product URL (optional)">
+  <input id="image" type="url" placeholder="Product image URL (optional)">
+ <button onclick="addProduct()">+ Add product</button>
+</div>
+
+<div class="panel">
+ <h2>Your tracked products</h2>
+ <div id="products"></div>
+</div>
+
+<script>
+let products=JSON.parse(localStorage.getItem("FALLIN_manual")||"[]");
+
+function save(){
+ localStorage.setItem("FALLIN_manual",JSON.stringify(products));
+ render();
+}
+
+function addProduct(){
+ const name=document.getElementById("name").value.trim();
+ const store=document.getElementById("store").value;
+ const price=Number(document.getElementById("price").value);
+ const target=Number(document.getElementById("target").value);
+ const link=document.getElementById("link").value.trim();
+  const image=document.getElementById("image").value.trim();
+
+ if(!name || !price || !target || price<0 || target<0){
+  alert("Enter a product name and valid prices.");
+  return;
+ }
+
+ products.push({
+  id:Date.now(),
+  name,store,price,target,link,image,
+  initialPrice:price,
+  history:[{price,date:new Date().toLocaleString()}]
+ });
+
+ document.getElementById("name").value="";
+ document.getElementById("price").value="";
+ document.getElementById("target").value="";
+ document.getElementById("link").value="";
+  document.getElementById("image").value="";
+ save();
+}
+
+function updatePrice(id){
+ const p=products.find(x=>x.id===id);
+ const value=prompt("Enter the latest price (₹):",p.price);
+ if(value===null)return;
+ const price=Number(value);
+ if(!Number.isFinite(price)||price<0||value.trim()===""){
+  alert("Enter a valid price.");
+  return;
+ }
+ p.price=price;
+ p.history.push({price,date:new Date().toLocaleString()});
+ save();
+}
+
+function showHistory(id){
+ const p=products.find(x=>x.id===id);
+ alert(p.history.map(x=>x.date+" — ₹"+x.price).join("\n"));
+}
+
+function removeProduct(id){
+ if(!confirm("Remove this product?"))return;
+ products=products.filter(x=>x.id!==id);
+ save();
+}
+
+function render(){
+ document.getElementById("count").textContent=products.length+" Products";
+ const box=document.getElementById("products");
+
+ if(!products.length){
+  box.innerHTML='<p class="muted">No products yet. Add your first product above.</p>';
+  return;
+ }
+
+ box.innerHTML=products.map(p=>{
+  const drop=p.initialPrice>0?
+   Math.max(0,((p.initialPrice-p.price)/p.initialPrice)*100):0;
+  const reached=p.price<=p.target;
+
+  return `
+   <div class="product">
+    <small>${p.store}</small>
+    <h3>${escapeHTML(p.name)}</h3>
+    ${p.image ? `
+<img
+  src="${escapeHTML(p.image)}"
+  alt="${escapeHTML(p.name)}"
+  style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin:10px 0;"
+  onerror="this.style.display='none'"
+>
+` : ""}
+    <div class="price">₹${p.price.toLocaleString("en-IN")}</div>
+    <p class="muted">Target: ₹${p.target.toLocaleString("en-IN")}</p>
+    <p>Price change: ${drop.toFixed(1)}% below starting price</p>
+    <p class="status">${reached?"🎉 Target price reached!":"⏳ Still tracking"}</p>
+    <button onclick="updatePrice(${p.id})">Update price</button><button class="secondary" onclick="simulatePriceDrop(${p.id})">
+Simulate drop
+</button>
+    <button class="secondary" onclick="showHistory(${p.id})">History</button>
+    ${p.link?`<p><a style="color:#42e6a4" href="${escapeHTML(p.link)}" target="_blank" rel="noopener">Open product</a></p>`:""}
+    <button class="danger" onclick="removeProduct(${p.id})">Remove</button>
+   </div>`;
+ }).join("");
+}
+
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function getDashboardStats() {
+  const total = products.length;
+  const reached = products.filter(p => p.price <= p.target).length;
+  const dropped = products.filter(p => p.price < p.initialPrice).length;
+
+  const savings = products.reduce((sum, p) => {
+    return sum + (p.price <= p.target ? p.initialPrice - p.price : 0);
+  }, 0);
+
+  return { total, reached, dropped, savings };
+}render();
+function simulatePriceDrop(id) {
+  const p = products.find(x => x.id === id);
+  if (!p) return;
+
+  const newPrice = Math.max(1, Math.round(p.price * 0.90));
+
+  p.price = newPrice;
+  p.history.push({
+    price: newPrice,
+    date: new Date().toLocaleString()
+  });
+
+  save();
+
+  if (newPrice <= p.target) {
+    alert("🎉 FALLIN: Target price reached!");
+  } else {
+    alert("Price dropped by 10%! New price: ₹" + newPrice);
+  }
+}</script>
+<footer style="
+  text-align: center;
+  padding: 25px 10px;
+  margin-top: 40px;
+  color: #aab8ca;
+">
+  <h3 style="color: white; margin-bottom: 8px;">
+    A warm welcome to everyone!
+  </h3>
+  <p style="margin: 0;">
+    Created by Ayush ❤️
+  </p>
+</footer></body>
+</html>
+
